@@ -1,22 +1,28 @@
 ﻿using BepInEx;
 using BepInEx.Configuration;
-using UnityEngine;
-using System.IO;
 using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
 
 namespace PanoramaCapturePlugin
 {
-    [BepInPlugin("ekrem.anygame.panoramacapture", "Panorama Capture", "1.0")]
+    [BepInPlugin("ekrem.anygame.panoramacapture", "Panorama Capture", "1.1")]
     public class PanoramaCaptureThing : BaseUnityPlugin
     {
         private ConfigEntry<KeyCode> captureKey;
 
         private Camera captureCamera;
-        private int resolution = 1024;
+        private int resolution;
+
+        private ConfigEntry<int> panoResolution;
 
         private void Awake()
         {
             captureKey = Config.Bind("General", "CaptureKey", KeyCode.F2, "Key to capture 360 panorama");
+
+            panoResolution = Config.Bind("General", "Resolution", 1024, "Cubemap face resolution");
+            resolution = panoResolution.Value;
 
             Logger.LogInfo("Panorama Capture Plugin loaded.");
         }
@@ -34,16 +40,17 @@ namespace PanoramaCapturePlugin
             yield return new WaitForEndOfFrame();
 
             Camera mainCam = Camera.main;
+
             if (mainCam == null)
             {
-                Logger.LogError("No main camera found!");
-                yield break;
+                mainCam = FindObjectsOfType<Camera>()
+                    .FirstOrDefault(c => c.isActiveAndEnabled && c.targetTexture == null);
             }
 
             GameObject camObj = new GameObject("PanoramaCamera");
             captureCamera = camObj.AddComponent<Camera>();
             captureCamera.transform.position = mainCam.transform.position;
-            captureCamera.transform.rotation = Quaternion.identity;
+            captureCamera.transform.rotation = mainCam.transform.rotation;
 
             captureCamera.CopyFrom(mainCam);
             captureCamera.enabled = false;
